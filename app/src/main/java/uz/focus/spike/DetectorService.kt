@@ -74,7 +74,7 @@ class DetectorService : AccessibilityService() {
         serviceInfo = serviceInfo?.apply { packageNames = (limits.keys + packageName).toTypedArray() }
     }
 
-    // HyperOS (Greezer) fondagi jarayonni muzlatadi; foreground servis bunga yo'l qo'ymaydi.
+    // Jarayon o'ldirilmasligi uchun. HyperOS muzlatishiga bu yetmaydi, batareya cheklovini olib tashlash ham kerak.
     private fun keepAlive() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("focus", "Focus Spike", NotificationManager.IMPORTANCE_MIN))

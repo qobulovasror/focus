@@ -5,7 +5,9 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.telecom.TelecomManager
 import android.view.View
@@ -55,7 +57,18 @@ class MainActivity : Activity() {
         val running = getSystemService(AccessibilityManager::class.java)
             .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
             .any { it.resolveInfo.serviceInfo.packageName == packageName }
-        if (running) return box.text("Nazorat yoqilgan", 14f, Color.GRAY)
+        // HyperOS cheklovdagi ilovani boshqa ilova ochilganda muzlatadi: servis ulangan ko'rinadi, lekin ishlamaydi.
+        val unrestricted = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+        if (!unrestricted) {
+            box.text("Batareya cheklovi yoqilgan. Telefon nazoratni muzlatib qo'yadi.", 18f, RED)
+            box.button("Batareya cheklovini olib tashlash") {
+                startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+            }
+        }
+        if (running) {
+            if (unrestricted) box.text("Nazorat yoqilgan", 14f, Color.GRAY)
+            return
+        }
         box.text("Nazorat ishlamayapti. Vaqt sanalmaydi.", 18f, RED)
         box.button("Sozlamani ochish: Focus Spike'ni o'chirib, qayta yoqing") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))

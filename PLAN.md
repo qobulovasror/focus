@@ -21,7 +21,7 @@ Ilovalarning foydali qismi (xabarlar, oddiy videolar) limit ichida ishlayveradi.
 | F2 | Umumiy kunlik limit | Instagram + YouTube uchun birga 30 daqiqa, har kuni yangidan |
 | F3 | Vaqtni sanash | Faqat ekran yoniq va shu ilovalardan biri ochiq bo'lganda |
 | F4 | Taymer (pill) | Kamera teshigi yonida qolgan vaqt. Oxirgi daqiqada sariq, limitdan keyin qizil `+00:05` |
-| F5 | Fonda tirik qolish | HyperOS muzlatmasligi uchun foreground servis |
+| F5 | Fonda tirik qolish | Foreground servis va batareya cheklovini olib tashlash. Ikkinchisisiz HyperOS servisni muzlatadi |
 | F6 | Holat ekrani | Servis ishlayaptimi, ko'rsatadi va Accessibility sozlamalarini ochadi |
 
 F1 telefonda qayta tekshirilishi kerak: ID'lar 2026-11-29 da Redmi Note 14'dan olingan.
@@ -48,7 +48,14 @@ Har bosqich: kod → build va test → review → commit.
 5. [ ] Telefonda sinash (F1–F12), Reels/Shorts ID'larini tekshirish.
 6. [ ] Research: nimani qo'shish yoki o'zgartirish kerak.
 
-1–4 build va unit testdan o'tgan, telefonda hali sinalmagan.
+1–4 build va unit testdan o'tgan. Telefonda ko'rilgani (2026-12-23): taymer, vaqtni saqlash, Shorts to'silishi, asosiy ekran.
+Hali ko'rilmagan: maqsad oynasi, qo'shimcha 5 daqiqa, ilova qo'shish, Instagram Reels.
+
+Research uchun yig'ilgan savollar:
+
+- YouTube bosh ekranga chiqilganda PiP oynasida davom etadi: vaqt sanalmaydi va limit uni to'xtatmaydi.
+- Limitni istalgan payt oshirib, cheklovni chetlab o'tish mumkin.
+- MIUI App Lock bilan qulflangan ilovalar qanday ishlaydi.
 
 ## Qarorlar (2026-12-23)
 

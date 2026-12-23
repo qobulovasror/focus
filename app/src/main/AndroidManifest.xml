@@ -14,7 +14,8 @@
 
     <application
         android:icon="@android:drawable/sym_def_app_icon"
-        android:label="Focus Spike">
+        android:label="Focus Spike"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
         <!-- Xiaomi recents'dan surib yopilsa jarayonni o'ldiradi va servis "crashed" bo'lib qoladi -->
         <activity

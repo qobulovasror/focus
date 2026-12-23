@@ -2,30 +2,118 @@ package uz.focus.spike
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.provider.Settings
+import android.telecom.TelecomManager
 import android.view.accessibility.AccessibilityManager
 import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+
+private val LIMIT_CHOICES = listOf(5, 10, 15, 20, 30, 45, 60, 90, 120)
 
 class MainActivity : Activity() {
-    private lateinit var button: Button
+    private val apps by lazy { Apps(this) }
+    private val store by lazy { Store.get(this) }
+    private lateinit var box: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        button = Button(this).apply {
-            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(20), dp(20), dp(32))
         }
-        setContentView(button)
+        setContentView(ScrollView(this).apply {
+            setBackgroundColor(Color.BLACK)
+            fitsSystemWindows = true
+            addView(box)
+        })
+    }
+
+    override fun onResume() {
+        super.onResume()
+        render()
+    }
+
+    private fun render() {
+        box.removeAllViews()
+        showStatus()
+        showApps()
     }
 
     // Ro'yxatda faqat tizim haqiqatan ulagan servislar bo'ladi ("crashed" holati bu yerda ko'rinmaydi).
-    override fun onResume() {
-        super.onResume()
+    private fun showStatus() {
         val running = getSystemService(AccessibilityManager::class.java)
             .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
             .any { it.resolveInfo.serviceInfo.packageName == packageName }
-        button.text = if (running) "✅ Focus Spike ishlayapti\n\nInstagram yoki YouTube'ni oching"
-        else "❌ Servis ishlamayapti\n\nBosing → Focus Spike → o'chirib, qayta yoqing"
+        if (running) return box.text("Nazorat yoqilgan", 14f, Color.GRAY)
+        box.text("Nazorat ishlamayapti. Vaqt sanalmaydi.", 18f, RED)
+        box.button("Sozlamani ochish: Focus Spike'ni o'chirib, qayta yoqing") {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
     }
+
+    private fun showApps() {
+        box.text("Kuzatilayotgan ilovalar", 20f, Color.WHITE)
+        for ((pkg, limit) in apps.limits().toList().sortedBy { appLabel(it.first).lowercase() }) {
+            box.button("${appLabel(pkg)}: ${duration(store.spentMs(today(), pkg))} / $limit daqiqa") { editApp(pkg) }
+        }
+        box.button("+ Ilova qo'shish") { pickApp() }
+    }
+
+    private fun editApp(pkg: String) {
+        AlertDialog.Builder(this)
+            .setTitle("${appLabel(pkg)}: kunlik limit")
+            .setItems(LIMIT_CHOICES.map { "$it daqiqa" }.toTypedArray()) { _, i -> apps.set(pkg, LIMIT_CHOICES[i]); render() }
+            .setNeutralButton("Kuzatmaslik") { _, _ -> apps.remove(pkg); render() }
+            .setNegativeButton("Bekor", null)
+            .show()
+    }
+
+    private fun pickApp() {
+        val hidden = apps.limits().keys + untouchable()
+        val found = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .map { it.activityInfo.packageName }.distinct()
+            .filter { it !in hidden }
+            .map { it to appLabel(it) }
+            .sortedBy { it.second.lowercase() }
+        AlertDialog.Builder(this)
+            .setTitle("Qaysi ilova vaqtingni oladi?")
+            .setItems(found.map { it.second }.toTypedArray()) { _, i ->
+                apps.set(found[i].first, DEFAULT_LIMIT_MIN)
+                render()
+                editApp(found[i].first)
+            }
+            .setNegativeButton("Bekor", null)
+            .show()
+    }
+
+    // Bular yopilsa telefonni boshqarib yoki qo'ng'iroq qilib bo'lmay qoladi.
+    private fun untouchable(): Set<String> = setOfNotNull(
+        packageName,
+        Intent(Settings.ACTION_SETTINGS).resolveActivity(packageManager)?.packageName,
+        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).resolveActivity(packageManager)?.packageName,
+        getSystemService(TelecomManager::class.java)?.defaultDialerPackage,
+    )
 }
+
+fun LinearLayout.text(value: String, size: Float, color: Int) = addView(TextView(context).apply {
+    text = value
+    textSize = size
+    setTextColor(color)
+    setPadding(0, context.dp(8), 0, context.dp(8))
+    gravity = this@text.gravity
+})
+
+fun LinearLayout.button(label: String, onClick: () -> Unit) = addView(
+    Button(context).apply {
+        text = label
+        isAllCaps = false
+        setOnClickListener { onClick() }
+    },
+    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT),
+)

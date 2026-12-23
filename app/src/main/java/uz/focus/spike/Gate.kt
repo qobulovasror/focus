@@ -11,10 +11,8 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams as LP
-import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
 
 private class Purpose(val key: String, val label: String, val earnsExtra: Boolean = true)
 
@@ -100,23 +98,6 @@ class Gate(private val service: AccessibilityService, private val store: Store) 
         }
         button("Yopish") { close() }
     }
-
-    private fun LinearLayout.text(value: String, size: Float, color: Int) = addView(TextView(context).apply {
-        text = value
-        textSize = size
-        setTextColor(color)
-        gravity = Gravity.CENTER
-        setPadding(0, dp(8), 0, dp(16))
-    })
-
-    private fun LinearLayout.button(label: String, onClick: () -> Unit) = addView(
-        Button(context).apply {
-            text = label
-            isAllCaps = false
-            setOnClickListener { onClick() }
-        },
-        LinearLayout.LayoutParams(LP.MATCH_PARENT, LP.WRAP_CONTENT),
-    )
 
     private fun dp(v: Int) = service.dp(v)
 }

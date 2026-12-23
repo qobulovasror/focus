@@ -22,6 +22,9 @@ class Apps(context: Context) {
     fun limits(): Map<String, Int> =
         prefs.all.mapNotNull { (pkg, v) -> (v as? Int)?.let { pkg to it } }.toMap()
 
+    fun set(pkg: String, limitMin: Int) = prefs.edit().putInt(pkg, limitMin).apply()
+    fun remove(pkg: String) = prefs.edit().remove(pkg).apply()
+
     private companion object { const val SEEDED = "_seeded" }
 }
 

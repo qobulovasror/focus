@@ -3,7 +3,7 @@ package uz.focus.spike
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class PillTest {
+class RulesTest {
     @Test
     fun countsDownThenCountsOverrun() {
         assertEquals("30:00", pillText(0, 1800))

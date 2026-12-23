@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -28,20 +29,28 @@ import android.widget.TextView
 import android.widget.Toast
 import java.time.LocalDate
 
-private const val INSTAGRAM = "com.instagram.android"
-private const val YOUTUBE = "com.google.android.youtube"
 private const val HIT = "FocusHit"
 private const val DUMP = "FocusDump"
 private const val AMBER = 0xFFFFB020.toInt()
-private const val RED = 0xFFFF4D4D.toInt()
+const val RED = 0xFFFF4D4D.toInt()
+private const val SYSTEM_UI = "com.android.systemui"
+private const val FLUSH_MS = 10_000L
 
 class DetectorService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private val wm by lazy { getSystemService(WINDOW_SERVICE) as WindowManager }
-    private val prefs by lazy { getSharedPreferences("usage", MODE_PRIVATE) }
+    private val store by lazy { Store.get(this) }
+    private val gate by lazy { Gate(this, store) }
+    private val apps by lazy { Apps(this) }
+    private var limits = emptyMap<String, Int>()
     private val power by lazy { getSystemService(PowerManager::class.java) }
     private var pill: TextView? = null
     private var pillFailed = false
+    private var current: String? = null // hozir sanalayotgan ilova
+    private var day = ""
+    private var spentMs = 0L
+    private var hasExtra = false
+    private var unsavedMs = 0L
     private var lastTick = 0L
     private var lastBack = 0L
     private var lastDump = 0L
@@ -51,9 +60,21 @@ class DetectorService : AccessibilityService() {
         Log.i(HIT, "servis ulandi")
         Toast.makeText(this, "Focus Spike ulandi", Toast.LENGTH_SHORT).show()
         keepAlive()
+        apps.prefs.registerOnSharedPreferenceChangeListener(onAppsChanged)
+        loadApps()
     }
 
-    // HyperOS (Greezer) fondagi jarayonni muzlatadi; foreground servis bunga yo'l qo'ymaydi.
+    private val onAppsChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> loadApps() }
+
+    // Tizim faqat ro'yxatdagi ilovalar event'ini yuboradi, boshqalarini servis ko'rmaydi.
+    private fun loadApps() {
+        limits = apps.limits()
+        if (current != null && current !in limits) stopTimer()
+        // Ro'yxat bo'sh bo'lsa tizim hamma ilovani yuboradi, shuning uchun o'zimizning paket ham qo'shiladi.
+        serviceInfo = serviceInfo?.apply { packageNames = (limits.keys + packageName).toTypedArray() }
+    }
+
+    // Jarayon o'ldirilmasligi uchun. HyperOS muzlatishiga bu yetmaydi, batareya cheklovini olib tashlash ham kerak.
     private fun keepAlive() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("focus", "Focus Spike", NotificationManager.IMPORTANCE_MIN))
@@ -70,17 +91,26 @@ class DetectorService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        if (gate.isOpen) return
         val root = rootInActiveWindow ?: return
         val pkg = root.packageName?.toString() ?: return
-        if (pkg == INSTAGRAM || pkg == YOUTUBE) startTimer()
+        if (pkg !in limits) return
+        startTimer(pkg)
+        if (gate.isOpen) return
         val now = SystemClock.elapsedRealtime()
 
-        if (now - lastDump > 3000) {
+        // Yoqish: adb shell setprop log.tag.FocusDump DEBUG
+        if (Log.isLoggable(DUMP, Log.DEBUG) && now - lastDump > 3000) {
             lastDump = now
             Log.d(DUMP, "==== $pkg ${AccessibilityEvent.eventTypeToString(event.eventType)}")
             dump(root, 0)
         }
+        blockShorts(root, pkg)
+    }
 
+    // Event'da ham, har soniyada ham chaqiriladi: ochiq qolgan Shorts'ga qaytilganda event kelmasligi mumkin.
+    private fun blockShorts(root: AccessibilityNodeInfo, pkg: String) {
+        val now = SystemClock.elapsedRealtime()
         // ID'lar Redmi Note 14 dump'laridan (2026-11-29); ilova yangilanishida o'zgarishi mumkin.
         val hit = when (pkg) {
             YOUTUBE -> root.findAny { n -> n.viewIdResourceName.orEmpty().let { it.endsWith("reel_time_bar") || it.endsWith("reel_recycler") } && n.isVisibleToUser }
@@ -91,51 +121,92 @@ class DetectorService : AccessibilityService() {
             lastBack = now
             Log.i(HIT, "$pkg: short-video ekran -> BACK")
             performGlobalAction(GLOBAL_ACTION_BACK)
+            store.addEvent(today(), pkg, Store.SHORT)
         }
     }
 
-    // Har soniya: ekran yoniq va faol oyna IG/YT bo'lsa vaqt qo'shiladi, aks holda pill yopiladi.
+    // Har soniya: ekran yoniq va faol oyna shu ilova bo'lsa vaqt qo'shiladi, boshqa ilova bo'lsa to'xtaydi.
     private val tick = object : Runnable {
         override fun run() {
-            val pkg = rootInActiveWindow?.packageName?.toString()
-            if (!power.isInteractive || (pkg != INSTAGRAM && pkg != YOUTUBE)) {
-                Log.i(HIT, "timer stop: pkg=$pkg interactive=${power.isInteractive}")
+            val pkg = current ?: return
+            val root = rootInActiveWindow
+            val active = root?.packageName?.toString()
+            val now = SystemClock.elapsedRealtime()
+            // Bildirishnoma pardasi yoki oyna almashishi: sanamay kutamiz, aks holda passiv video sanalmay qoladi.
+            val paused = active == null || active == SYSTEM_UI
+            if (!power.isInteractive || (active != pkg && !paused)) {
+                Log.i(HIT, "timer stop: pkg=$active interactive=${power.isInteractive}")
                 return stopTimer()
             }
-            val now = SystemClock.elapsedRealtime()
-            val key = LocalDate.now().toString()
-            // ponytail: diskka har soniya yoziladi; MVP'da yig'ib yozish kerak
-            val spent = prefs.getLong(key, 0) + minOf(now - lastTick, 2000)
-            prefs.edit().putLong(key, spent).apply()
+            if (today() != day) { flush(); loadDay(pkg) }
+            if (!paused) {
+                val delta = minOf(now - lastTick, 2000)
+                spentMs += delta
+                unsavedMs += delta
+                if (unsavedMs >= FLUSH_MS) flush()
+            }
             lastTick = now
-            render(spent / 1000)
+            if (left(pkg) <= 0) return closeApp(pkg)
+            render(pkg)
+            if (root != null && active == pkg) blockShorts(root, pkg)
             handler.postDelayed(this, 1000)
         }
     }
 
-    private fun startTimer() {
-        if (pill != null || pillFailed) return
-        Log.i(HIT, "timer start")
+    private fun startTimer(pkg: String) {
+        if (current == pkg) return
+        stopTimer()
+        Log.i(HIT, "timer start: $pkg")
+        current = pkg
+        loadDay(pkg)
+        if (left(pkg) <= 0) return closeApp(pkg)
         showPill()
-        if (pill == null) return
         lastTick = SystemClock.elapsedRealtime()
         handler.post(tick)
     }
 
+    // Avval bosh ekran (video va ovoz to'xtaydi), keyin uning ustida maqsad oynasi.
+    private fun closeApp(pkg: String) {
+        Log.i(HIT, "limit tugadi: $pkg")
+        stopTimer()
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        gate.open(pkg, spentMs)
+    }
+
     private fun stopTimer() {
         handler.removeCallbacks(tick)
+        flush()
+        current = null
+        removePill()
+    }
+
+    private fun loadDay(pkg: String) {
+        day = today()
+        spentMs = store.spentMs(day, pkg)
+        hasExtra = store.extraPkg(day) == pkg
+    }
+
+    private fun flush() {
+        val pkg = current ?: return
+        if (unsavedMs > 0) store.addUsage(day, pkg, unsavedMs)
+        unsavedMs = 0
+    }
+
+    private fun left(pkg: String) = leftSec(spentMs, limits[pkg] ?: DEFAULT_LIMIT_MIN, hasExtra)
+
+    private fun render(pkg: String) {
+        pill?.text = clock(left(pkg))
+        pill?.setTextColor(if (left(pkg) < 60) AMBER else Color.WHITE)
+    }
+
+    private fun removePill() {
         pill?.let { wm.removeView(it) }
         pill = null
     }
 
-    private fun render(spentSec: Long) {
-        val left = LIMIT_SEC - spentSec
-        pill?.text = pillText(spentSec)
-        pill?.setTextColor(if (left < 0) RED else if (left < 60) AMBER else Color.WHITE)
-    }
-
     // Qora pill old kamera teshigidan boshlanadi, matn teshikdan o'ngda. Teshik bo'lmasa: tepada markazda.
     private fun showPill() {
+        if (pillFailed) return
         val pad = dp(6)
         val hole = cutoutRect()
         val view = TextView(this).apply {
@@ -182,18 +253,20 @@ class DetectorService : AccessibilityService() {
     // Ekran aylansa (YouTube fullscreen) kamera joyi o'zgaradi, pill qayta joylashtiriladi.
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (pill != null) { stopTimer(); startTimer() }
+        if (pill != null) { removePill(); showPill(); current?.let(::render) }
     }
 
     override fun onInterrupt() {}
 
     override fun onDestroy() {
+        apps.prefs.unregisterOnSharedPreferenceChangeListener(onAppsChanged)
         stopTimer()
+        gate.close()
         super.onDestroy()
     }
-
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 }
+
+fun today(): String = LocalDate.now().toString()
 
 private fun AccessibilityNodeInfo.findAny(limit: Int = 300, match: (AccessibilityNodeInfo) -> Boolean): Boolean {
     val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(this@findAny) }
@@ -206,11 +279,11 @@ private fun AccessibilityNodeInfo.findAny(limit: Int = 300, match: (Accessibilit
     return false
 }
 
-// Matn (DM va h.k.) yozilmaydi: faqat class, id, qisqa description.
+// Matn va description (ismlar, DM) yozilmaydi: faqat class va id.
 private fun dump(n: AccessibilityNodeInfo, depth: Int) {
     if (depth > 30) return
     val cls = n.className?.toString()?.substringAfterLast('.')
     val sel = if (n.isSelected) " [selected]" else ""
-    Log.d(DUMP, "${"  ".repeat(depth)}$cls id=${n.viewIdResourceName} desc=${n.contentDescription?.take(40)}$sel")
+    Log.d(DUMP, "${"  ".repeat(depth)}$cls id=${n.viewIdResourceName}$sel")
     for (i in 0 until n.childCount) n.getChild(i)?.let { dump(it, depth + 1) }
 }

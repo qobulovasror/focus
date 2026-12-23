@@ -3,10 +3,20 @@
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- Ilova nomlari va ro'yxati uchun: faqat launcher'da ko'rinadigan ilovalar -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
 
     <application
         android:icon="@android:drawable/sym_def_app_icon"
-        android:label="Focus Spike">
+        android:label="Focus Spike"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
         <!-- Xiaomi recents'dan surib yopilsa jarayonni o'ldiradi va servis "crashed" bo'lib qoladi -->
         <activity

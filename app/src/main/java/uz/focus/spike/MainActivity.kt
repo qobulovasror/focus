@@ -19,6 +19,7 @@ import android.widget.TextView
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlin.concurrent.thread
 
 private val LIMIT_CHOICES = listOf(5, 10, 15, 20, 30, 45, 60, 90, 120)
 
@@ -123,13 +124,18 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun pickApp() {
+    // Nomlarni o'qish sekin (2 soniyadan ko'p), shuning uchun fon oqimida.
+    private fun pickApp() = thread {
         val hidden = apps.limits().keys + untouchable()
         val found = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
             .map { it.activityInfo.packageName }.distinct()
             .filter { it !in hidden }
             .map { it to appLabel(it) }
             .sortedBy { it.second.lowercase() }
+        runOnUiThread { if (!isFinishing && !isDestroyed) showPicker(found) }
+    }
+
+    private fun showPicker(found: List<Pair<String, String>>) {
         AlertDialog.Builder(this)
             .setTitle("Qaysi ilova vaqtingni oladi?")
             .setItems(found.map { it.second }.toTypedArray()) { _, i ->

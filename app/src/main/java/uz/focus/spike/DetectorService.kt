@@ -105,7 +105,12 @@ class DetectorService : AccessibilityService() {
             Log.d(DUMP, "==== $pkg ${AccessibilityEvent.eventTypeToString(event.eventType)}")
             dump(root, 0)
         }
+        blockShorts(root, pkg)
+    }
 
+    // Event'da ham, har soniyada ham chaqiriladi: ochiq qolgan Shorts'ga qaytilganda event kelmasligi mumkin.
+    private fun blockShorts(root: AccessibilityNodeInfo, pkg: String) {
+        val now = SystemClock.elapsedRealtime()
         // ID'lar Redmi Note 14 dump'laridan (2026-11-29); ilova yangilanishida o'zgarishi mumkin.
         val hit = when (pkg) {
             YOUTUBE -> root.findAny { n -> n.viewIdResourceName.orEmpty().let { it.endsWith("reel_time_bar") || it.endsWith("reel_recycler") } && n.isVisibleToUser }
@@ -124,7 +129,8 @@ class DetectorService : AccessibilityService() {
     private val tick = object : Runnable {
         override fun run() {
             val pkg = current ?: return
-            val active = rootInActiveWindow?.packageName?.toString()
+            val root = rootInActiveWindow
+            val active = root?.packageName?.toString()
             val now = SystemClock.elapsedRealtime()
             // Bildirishnoma pardasi yoki oyna almashishi: sanamay kutamiz, aks holda passiv video sanalmay qoladi.
             val paused = active == null || active == SYSTEM_UI
@@ -142,6 +148,7 @@ class DetectorService : AccessibilityService() {
             lastTick = now
             if (left(pkg) <= 0) return closeApp(pkg)
             render(pkg)
+            if (root != null && active == pkg) blockShorts(root, pkg)
             handler.postDelayed(this, 1000)
         }
     }

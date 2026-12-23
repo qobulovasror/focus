@@ -45,17 +45,23 @@ Har bosqich: kod → build va test → review → commit.
 2. [x] Maqsad oynasi, yopish, qo'shimcha vaqt (F8–F10).
 3. [x] Ilova qo'shish va limitni o'zgartirish (F11).
 4. [x] Statistika (F12).
-5. [ ] Telefonda sinash (F1–F12), Reels/Shorts ID'larini tekshirish.
-6. [ ] Research: nimani qo'shish yoki o'zgartirish kerak.
+5. [ ] Telefonda sinash: Instagram Reels'dan tashqari tayyor.
+6. [x] Research: takliflar pastda, tanlash kerak.
 
-1–4 build va unit testdan o'tgan. Telefonda ko'rilgani (2026-12-23): taymer, vaqtni saqlash, Shorts to'silishi, asosiy ekran.
-Hali ko'rilmagan: maqsad oynasi, qo'shimcha 5 daqiqa, ilova qo'shish, Instagram Reels.
+Redmi Note 14'da sinalgan (2026-12-23): taymer, Shorts to'silishi, maqsad oynasi, qo'shimcha 5 daqiqa (ikkinchi marta berilmaydi), ilova qo'shish, limitni o'zgartirish, olib tashlash.
+Sinalmagan: Instagram Reels (App Lock bilan qulflangan), kun almashishi, uzoq muddat fonda ishlash.
 
-Research uchun yig'ilgan savollar:
+## Research: keyingi versiya uchun takliflar (tasdiqlanmagan)
 
-- YouTube bosh ekranga chiqilganda PiP oynasida davom etadi: vaqt sanalmaydi va limit uni to'xtatmaydi.
-- Limitni istalgan payt oshirib, cheklovni chetlab o'tish mumkin.
-- MIUI App Lock bilan qulflangan ilovalar qanday ishlaydi.
+| # | Taklif | Asos |
+|---|---|---|
+| T1 | Limitni oshirish yoki ilovani olib tashlash ertadan kuchga kirsin, kamaytirish darhol | Hozir cheklovni 2 bosishda chetlab o'tish mumkin. AppBlock'da shu maqsadda kutish vaqti bor |
+| T2 | PiP oynasini ham sanash va limitda to'xtatish | YouTube bosh ekranda davom etadi. Aniqlash API'si bor (`isInPictureInPictureMode`), yopish usuli sinab ko'rilishi kerak |
+| T3 | Limitgacha ham har kirishda 5–10 soniya pauza va "chiqish" tugmasi | one sec tadqiqoti (280 kishi, 6 hafta): urinishlarning 36% ida ilova qayta yopilgan |
+| T4 | Servis ishlamay qolsa bildirishnoma | Servis muzlagan yoki "crashed" bo'lsa, hozir faqat ilova ochilganda bilinadi |
+| T5 | Ommaviy versiya: ilova ichida ruxsat izohi va Play Console deklaratsiyasi | Google Play Accessibility API uchun talab qiladi, rad etish xavfi bor |
+
+Manbalar: [one sec, PNAS](https://pmc.ncbi.nlm.nih.gov/articles/PMC9974409), [Google Play](https://support.google.com/googleplay/android-developer/answer/10964491), [AppBlock](https://appblock.app/android/), [AccessibilityWindowInfo](https://developer.android.com/reference/android/view/accessibility/AccessibilityWindowInfo)
 
 ## Qarorlar (2026-12-23)
 

@@ -32,7 +32,7 @@ import java.time.LocalDate
 private const val HIT = "FocusHit"
 private const val DUMP = "FocusDump"
 private const val AMBER = 0xFFFFB020.toInt()
-private const val RED = 0xFFFF4D4D.toInt()
+const val RED = 0xFFFF4D4D.toInt()
 private const val SYSTEM_UI = "com.android.systemui"
 private const val FLUSH_MS = 10_000L
 
@@ -40,6 +40,7 @@ class DetectorService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private val wm by lazy { getSystemService(WINDOW_SERVICE) as WindowManager }
     private val store by lazy { Store.get(this) }
+    private val gate by lazy { Gate(this, store) }
     private val apps by lazy { Apps(this) }
     private var limits = emptyMap<String, Int>()
     private val power by lazy { getSystemService(PowerManager::class.java) }
@@ -48,6 +49,7 @@ class DetectorService : AccessibilityService() {
     private var current: String? = null // hozir sanalayotgan ilova
     private var day = ""
     private var spentMs = 0L
+    private var hasExtra = false
     private var unsavedMs = 0L
     private var lastTick = 0L
     private var lastBack = 0L
@@ -89,10 +91,12 @@ class DetectorService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        if (gate.isOpen) return
         val root = rootInActiveWindow ?: return
         val pkg = root.packageName?.toString() ?: return
         if (pkg !in limits) return
         startTimer(pkg)
+        if (gate.isOpen) return
         val now = SystemClock.elapsedRealtime()
 
         // Yoqish: adb shell setprop log.tag.FocusDump DEBUG
@@ -136,6 +140,7 @@ class DetectorService : AccessibilityService() {
                 if (unsavedMs >= FLUSH_MS) flush()
             }
             lastTick = now
+            if (left(pkg) <= 0) return closeApp(pkg)
             render(pkg)
             handler.postDelayed(this, 1000)
         }
@@ -147,9 +152,18 @@ class DetectorService : AccessibilityService() {
         Log.i(HIT, "timer start: $pkg")
         current = pkg
         loadDay(pkg)
+        if (left(pkg) <= 0) return closeApp(pkg)
         showPill()
         lastTick = SystemClock.elapsedRealtime()
         handler.post(tick)
+    }
+
+    // Avval bosh ekran (video va ovoz to'xtaydi), keyin uning ustida maqsad oynasi.
+    private fun closeApp(pkg: String) {
+        Log.i(HIT, "limit tugadi: $pkg")
+        stopTimer()
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        gate.open(pkg, spentMs)
     }
 
     private fun stopTimer() {
@@ -162,6 +176,7 @@ class DetectorService : AccessibilityService() {
     private fun loadDay(pkg: String) {
         day = today()
         spentMs = store.spentMs(day, pkg)
+        hasExtra = store.extraPkg(day) == pkg
     }
 
     private fun flush() {
@@ -170,12 +185,11 @@ class DetectorService : AccessibilityService() {
         unsavedMs = 0
     }
 
-    private fun limitSec(pkg: String) = (limits[pkg] ?: DEFAULT_LIMIT_MIN) * 60L
+    private fun left(pkg: String) = leftSec(spentMs, limits[pkg] ?: DEFAULT_LIMIT_MIN, hasExtra)
 
     private fun render(pkg: String) {
-        val left = limitSec(pkg) - spentMs / 1000
-        pill?.text = pillText(spentMs / 1000, limitSec(pkg))
-        pill?.setTextColor(if (left < 0) RED else if (left < 60) AMBER else Color.WHITE)
+        pill?.text = clock(left(pkg))
+        pill?.setTextColor(if (left(pkg) < 60) AMBER else Color.WHITE)
     }
 
     private fun removePill() {
@@ -240,10 +254,9 @@ class DetectorService : AccessibilityService() {
     override fun onDestroy() {
         apps.prefs.unregisterOnSharedPreferenceChangeListener(onAppsChanged)
         stopTimer()
+        gate.close()
         super.onDestroy()
     }
-
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 }
 
 fun today(): String = LocalDate.now().toString()

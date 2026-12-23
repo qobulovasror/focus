@@ -50,11 +50,17 @@ class Store private constructor(context: Context) : SQLiteOpenHelper(context, "f
     fun addEvent(day: String, pkg: String, kind: String) =
         writableDatabase.execSQL("INSERT INTO event VALUES(?, ?, ?, ?)", arrayOf(System.currentTimeMillis(), day, pkg, kind))
 
+    fun extraPkg(day: String): String? =
+        readableDatabase.rawQuery("SELECT pkg FROM event WHERE day = ? AND kind = ? LIMIT 1", arrayOf(day, EXTRA))
+            .use { if (it.moveToFirst()) it.getString(0) else null }
+
     private fun number(sql: String, vararg args: String): Long =
         readableDatabase.rawQuery(sql, args).use { it.moveToFirst(); it.getLong(0) }
 
     companion object {
         const val SHORT = "short"
+        const val EXTRA = "extra"
+        const val WHY = "why:"
 
         @Volatile private var instance: Store? = null
         fun get(context: Context): Store = instance ?: synchronized(this) {

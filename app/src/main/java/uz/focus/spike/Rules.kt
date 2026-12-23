@@ -19,3 +19,18 @@ fun duration(ms: Long): String {
     val min = ms / 60_000
     return if (min >= 60) "${min / 60} soat ${min % 60} daqiqa" else "$min daqiqa"
 }
+
+const val DAY_MS = 86_400_000L
+private const val LIFE_YEARS = 40
+
+// Shu tezlik saqlansa: bir yilda necha to'liq sutka va 40 yilda umrning necha yili ketadi.
+class LifeCost(totalMs: Long, days: Long) {
+    val perDayMs = totalMs / maxOf(days, 1)
+    private val share = perDayMs.toDouble() / DAY_MS
+    val daysPerYear = share * 365
+    val yearsOfLife = share * LIFE_YEARS
+    val text = String.format(
+        Locale.ROOT, "Shu tezlikda har yili %.1f sutka, %d yilda umringdan %.1f yil ketadi.",
+        daysPerYear, LIFE_YEARS, yearsOfLife,
+    )
+}

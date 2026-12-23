@@ -8,11 +8,15 @@ import android.graphics.Color
 import android.os.Bundle
 import android.provider.Settings
 import android.telecom.TelecomManager
+import android.view.View
 import android.view.accessibility.AccessibilityManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 private val LIMIT_CHOICES = listOf(5, 10, 15, 20, 30, 45, 60, 90, 120)
 
@@ -42,6 +46,7 @@ class MainActivity : Activity() {
     private fun render() {
         box.removeAllViews()
         showStatus()
+        showStats()
         showApps()
     }
 
@@ -55,6 +60,37 @@ class MainActivity : Activity() {
         box.button("Sozlamani ochish: Focus Spike'ni o'chirib, qayta yoqing") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
+    }
+
+    private fun showStats() {
+        val now = LocalDate.now()
+        val today = store.byApp(now.toString())
+        box.text("BUGUN YO'QOTDING", 14f, Color.GRAY)
+        box.text(duration(today.values.sum()), 44f, RED)
+        for ((pkg, ms) in today) box.text("${appLabel(pkg)}: ${duration(ms)}", 16f, Color.WHITE)
+
+        val first = store.firstDay() ?: return
+        val total = store.byApp(first)
+        val days = ChronoUnit.DAYS.between(LocalDate.parse(first), now) + 1
+        val cost = LifeCost(total.values.sum(), days)
+
+        box.text("Oxirgi 7 kun", 20f, Color.WHITE)
+        val week = store.byDay(now.minusDays(6).toString())
+        val max = maxOf(week.values.maxOrNull() ?: 0, 1)
+        for (i in 6L downTo 0) {
+            val day = now.minusDays(i)
+            val ms = week[day.toString()] ?: 0
+            box.text(String.format(Locale.ROOT, "%02d.%02d  %s", day.dayOfMonth, day.monthValue, duration(ms)), 14f, Color.GRAY)
+            box.addView(View(this).apply { setBackgroundColor(RED) },
+                LinearLayout.LayoutParams((ms * (resources.displayMetrics.widthPixels - dp(40)) / max).toInt(), dp(6)))
+        }
+
+        box.text("Umringdan ketgani", 20f, Color.WHITE)
+        for ((pkg, ms) in total) box.text("${appLabel(pkg)}: ${duration(ms)}", 16f, Color.WHITE)
+        box.text("$days kun ichida jami ${duration(cost.perDayMs * days)}, kuniga o'rtacha ${duration(cost.perDayMs)}.", 16f, Color.GRAY)
+        box.text(cost.text, 22f, RED)
+        box.text("Bu vaqt qaytmaydi.", 16f, Color.GRAY)
+        box.text("To'silgan Reels/Shorts: ${store.countEvents(Store.SHORT)} marta", 16f, Color.GRAY)
     }
 
     private fun showApps() {

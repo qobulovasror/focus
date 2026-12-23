@@ -41,12 +41,14 @@ F1 telefonda qayta tekshirilishi kerak: ID'lar 2026-11-29 da Redmi Note 14'dan o
 
 Har bosqich: kod → build va test → review → commit.
 
-1. Asos: SQLite, alohida limitlar, log va pill kamchiliklarini tuzatish (F7).
-2. Maqsad oynasi, yopish, qo'shimcha vaqt (F8–F10).
-3. Ilova qo'shish va limitni o'zgartirish (F11).
-4. Statistika (F12).
-5. Telefonda sinash, Reels/Shorts ID'larini tekshirish (F1).
-6. Research: nimani qo'shish yoki o'zgartirish kerak.
+1. [x] Asos: SQLite, alohida limitlar, log va pill kamchiliklarini tuzatish (F7).
+2. [x] Maqsad oynasi, yopish, qo'shimcha vaqt (F8–F10).
+3. [x] Ilova qo'shish va limitni o'zgartirish (F11).
+4. [x] Statistika (F12).
+5. [ ] Telefonda sinash (F1–F12), Reels/Shorts ID'larini tekshirish.
+6. [ ] Research: nimani qo'shish yoki o'zgartirish kerak.
+
+1–4 build va unit testdan o'tgan, telefonda hali sinalmagan.
 
 ## Qarorlar (2026-12-23)
 

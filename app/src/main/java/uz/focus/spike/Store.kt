@@ -57,6 +57,20 @@ class Store private constructor(context: Context) : SQLiteOpenHelper(context, "f
         readableDatabase.rawQuery("SELECT pkg FROM event WHERE day = ? AND kind = ? LIMIT 1", arrayOf(day, EXTRA))
             .use { if (it.moveToFirst()) it.getString(0) else null }
 
+    fun firstDay(): String? =
+        readableDatabase.rawQuery("SELECT MIN(day) FROM usage", null).use { it.moveToFirst(); it.getString(0) }
+
+    fun byApp(fromDay: String): Map<String, Long> =
+        sums("SELECT pkg, SUM(ms) FROM usage WHERE day >= ? GROUP BY pkg ORDER BY SUM(ms) DESC", fromDay)
+
+    fun byDay(fromDay: String): Map<String, Long> =
+        sums("SELECT day, SUM(ms) FROM usage WHERE day >= ? GROUP BY day", fromDay)
+
+    fun countEvents(kind: String): Long = number("SELECT COUNT(*) FROM event WHERE kind = ?", kind)
+
+    private fun sums(sql: String, vararg args: String): Map<String, Long> =
+        readableDatabase.rawQuery(sql, args).use { c -> buildMap { while (c.moveToNext()) put(c.getString(0), c.getLong(1)) } }
+
     private fun number(sql: String, vararg args: String): Long =
         readableDatabase.rawQuery(sql, args).use { it.moveToFirst(); it.getLong(0) }
 

@@ -55,6 +55,7 @@ class DetectorService : AccessibilityService() {
     private var lastTick = 0L
     private var lastBack = 0L
     private var lastDump = 0L
+    private var closing = false // yopish tugaguncha event'lar e'tiborsiz
 
     // Diagnostika: servis ishga tushganini telefonda ko'rsatadi.
     override fun onServiceConnected() {
@@ -93,13 +94,14 @@ class DetectorService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        if (gate.isOpen) return
+        if (gate.isOpen || closing) return
         if (today() != limitsDay) loadApps()
         val root = rootInActiveWindow ?: return
-        val pkg = root.packageName?.toString() ?: return
-        if (pkg !in limits) return
-        startTimer(pkg)
-        if (gate.isOpen) return
+        val active = root.packageName?.toString() ?: return
+        if (active == SYSTEM_UI) return
+        val pkg = watched(active) ?: return
+        startTimer(pkg, pip = pkg != active)
+        if (pkg != active || current == null) return
         val now = SystemClock.elapsedRealtime()
 
         // Yoqish: adb shell setprop log.tag.FocusDump DEBUG
@@ -137,9 +139,12 @@ class DetectorService : AccessibilityService() {
             val now = SystemClock.elapsedRealtime()
             // Bildirishnoma pardasi yoki oyna almashishi: sanamay kutamiz, aks holda passiv video sanalmay qoladi.
             val paused = active == null || active == SYSTEM_UI
-            if (!power.isInteractive || (active != pkg && !paused)) {
+            val next = if (paused) pkg else watched(active)
+            if (!power.isInteractive || next != pkg) {
                 Log.i(HIT, "timer stop: pkg=$active interactive=${power.isInteractive}")
-                return stopTimer()
+                stopTimer()
+                if (power.isInteractive && next != null) startTimer(next, pip = next != active)
+                return
             }
             if (today() != day) {
                 flush()
@@ -154,31 +159,52 @@ class DetectorService : AccessibilityService() {
                 if (unsavedMs >= FLUSH_MS) flush()
             }
             lastTick = now
-            if (left(pkg) <= 0) return closeApp(pkg)
+            if (left(pkg) <= 0) return closeApp(pkg, pip = !paused && active != pkg)
             render(pkg)
             if (root != null && active == pkg) blockShorts(root, pkg)
             handler.postDelayed(this, 1000)
         }
     }
 
-    private fun startTimer(pkg: String) {
+    // Sanaladigan ilova: ochiq turgani, bo'lmasa kichik oynada (PiP) ishlayotgani.
+    private fun watched(active: String?): String? =
+        if (active in limits) active else pipRoots().map { it.packageName?.toString() }.firstOrNull { it in limits }
+
+    private fun pipRoots() = windows.filter { it.isInPictureInPictureMode }.mapNotNull { it.root }
+
+    private fun startTimer(pkg: String, pip: Boolean) {
         if (current == pkg) return
         stopTimer()
         Log.i(HIT, "timer start: $pkg")
         current = pkg
         loadDay(pkg)
-        if (left(pkg) <= 0) return closeApp(pkg)
+        if (left(pkg) <= 0) return closeApp(pkg, pip)
         showPill()
         lastTick = SystemClock.elapsedRealtime()
         handler.post(tick)
     }
 
-    // Avval bosh ekran (video va ovoz to'xtaydi), keyin uning ustida maqsad oynasi.
-    private fun closeApp(pkg: String) {
-        Log.i(HIT, "limit tugadi: $pkg")
+    // Avval bosh ekran, keyin PiP yopiladi, oxirida maqsad oynasi: oyna PiP'ni tizim ro'yxatidan to'sib qo'yadi.
+    private fun closeApp(pkg: String, pip: Boolean) {
+        Log.i(HIT, "limit tugadi: $pkg pip=$pip")
         stopTimer()
-        performGlobalAction(GLOBAL_ACTION_HOME)
-        gate.open(pkg, spentMs)
+        closing = true
+        if (!pip) performGlobalAction(GLOBAL_ACTION_HOME)
+        dismissPip(pkg, tries = 5) {
+            closing = false
+            // PiP'da odam boshqa ilovada ishlayapti, uni oyna bilan to'smaymiz.
+            if (pip) Toast.makeText(this, "${appLabel(pkg)}: bugungi vaqt tugadi", Toast.LENGTH_SHORT).show()
+            else gate.open(pkg, spentMs)
+        }
+    }
+
+    // PiP HOME'dan keyin kechikib chiqadi, shuning uchun 1,5 soniya kutib tekshiriladi.
+    private fun dismissPip(pkg: String, tries: Int, done: () -> Unit) {
+        val root = pipRoots().firstOrNull { it.packageName?.toString() == pkg }
+        val dismissed = root?.performAction(AccessibilityNodeInfo.ACTION_DISMISS) == true
+        if (root != null) Log.i(HIT, "PiP yopish: $pkg $dismissed")
+        if (dismissed || tries == 0) done()
+        else handler.postDelayed({ dismissPip(pkg, tries - 1, done) }, 300)
     }
 
     private fun stopTimer() {
@@ -269,6 +295,7 @@ class DetectorService : AccessibilityService() {
     override fun onDestroy() {
         apps.prefs.unregisterOnSharedPreferenceChangeListener(onAppsChanged)
         stopTimer()
+        handler.removeCallbacksAndMessages(null)
         gate.close()
         super.onDestroy()
     }

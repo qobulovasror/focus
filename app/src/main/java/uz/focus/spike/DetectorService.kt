@@ -35,12 +35,13 @@ private const val AMBER = 0xFFFFB020.toInt()
 const val RED = 0xFFFF4D4D.toInt()
 private const val SYSTEM_UI = "com.android.systemui"
 private const val FLUSH_MS = 10_000L
+private const val SAME_VISIT_MS = 60_000L // shu vaqt ichida qaytilsa pauza takrorlanmaydi
 
 class DetectorService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private val wm by lazy { getSystemService(WINDOW_SERVICE) as WindowManager }
     private val store by lazy { Store.get(this) }
-    private val gate by lazy { Gate(this, store) }
+    private val gate by lazy { Gate(this, store, ::enter) }
     private val apps by lazy { Apps(this) }
     private var limits = emptyMap<String, Int>()
     private var limitsDay = ""
@@ -55,6 +56,7 @@ class DetectorService : AccessibilityService() {
     private var lastTick = 0L
     private var lastBack = 0L
     private var lastDump = 0L
+    private val lastSeen = mutableMapOf<String, Long>()
     private var closing = false // yopish tugaguncha event'lar e'tiborsiz
 
     // Diagnostika: servis ishga tushganini telefonda ko'rsatadi.
@@ -175,10 +177,12 @@ class DetectorService : AccessibilityService() {
     private fun startTimer(pkg: String, pip: Boolean) {
         if (current == pkg) return
         stopTimer()
-        Log.i(HIT, "timer start: $pkg")
-        current = pkg
         loadDay(pkg)
         if (left(pkg) <= 0) return closeApp(pkg, pip)
+        val seen = lastSeen[pkg]
+        if (!pip && (seen == null || SystemClock.elapsedRealtime() - seen > SAME_VISIT_MS)) return gate.pause(pkg, spentMs)
+        Log.i(HIT, "timer start: $pkg")
+        current = pkg
         showPill()
         lastTick = SystemClock.elapsedRealtime()
         handler.post(tick)
@@ -207,7 +211,16 @@ class DetectorService : AccessibilityService() {
         else handler.postDelayed({ dismissPip(pkg, tries - 1, done) }, 300)
     }
 
+    // Oynada "kirish" tanlandi. Passiv videoda event kelmasligi mumkin, shuning uchun taymer shu yerdan boshlanadi.
+    private fun enter(pkg: String) {
+        lastSeen[pkg] = SystemClock.elapsedRealtime()
+        handler.postDelayed({
+            if (!gate.isOpen && !closing && rootInActiveWindow?.packageName?.toString() == pkg) startTimer(pkg, pip = false)
+        }, 500)
+    }
+
     private fun stopTimer() {
+        current?.let { lastSeen[it] = SystemClock.elapsedRealtime() }
         handler.removeCallbacks(tick)
         flush()
         current = null

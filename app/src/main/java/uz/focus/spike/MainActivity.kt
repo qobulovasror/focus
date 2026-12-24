@@ -104,6 +104,7 @@ class MainActivity : Activity() {
         box.text("$days kun ichida jami ${duration(cost.perDayMs * days)}, kuniga o'rtacha ${duration(cost.perDayMs)}.", 16f, Color.GRAY)
         box.text(cost.text, 22f, RED)
         box.text("Bu vaqt qaytmaydi.", 16f, Color.GRAY)
+        box.text("Kirishdan oldin to'xtab, fikringdan qaytganing: ${store.countEvents(Store.PAUSE)} tadan ${store.countEvents(Store.LEFT)} marta", 16f, Color.GRAY)
         box.text("To'silgan Reels/Shorts: ${store.countEvents(Store.SHORT)} marta", 16f, Color.GRAY)
     }
 
@@ -168,11 +169,9 @@ fun LinearLayout.text(value: String, size: Float, color: Int) = addView(TextView
     gravity = this@text.gravity
 })
 
-fun LinearLayout.button(label: String, onClick: () -> Unit) = addView(
-    Button(context).apply {
-        text = label
-        isAllCaps = false
-        setOnClickListener { onClick() }
-    },
-    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT),
-)
+fun LinearLayout.button(label: String, onClick: () -> Unit): Button = Button(context).apply {
+    text = label
+    isAllCaps = false
+    setOnClickListener { onClick() }
+    this@button.addView(this, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+}

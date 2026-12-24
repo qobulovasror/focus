@@ -95,6 +95,8 @@ class Store private constructor(context: Context) : SQLiteOpenHelper(context, "f
         const val SHORT = "short"
         const val EXTRA = "extra"
         const val WHY = "why:"
+        const val PAUSE = "pause" // kirishda pauza chiqdi
+        const val LEFT = "left" // pauzada fikridan qaytdi
 
         @Volatile private var instance: Store? = null
         fun get(context: Context): Store = instance ?: synchronized(this) {

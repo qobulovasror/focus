@@ -4,6 +4,7 @@ import java.util.Locale
 
 const val DEFAULT_LIMIT_MIN = 30
 const val EXTRA_MIN = 5
+const val PAUSE_SEC = 5
 
 fun clock(sec: Long): String {
     val s = maxOf(sec, 0)

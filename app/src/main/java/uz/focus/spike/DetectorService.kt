@@ -64,6 +64,7 @@ class DetectorService : AccessibilityService() {
         Log.i(HIT, "servis ulandi")
         Toast.makeText(this, "Focus Spike ulandi", Toast.LENGTH_SHORT).show()
         keepAlive()
+        Watchdog.schedule(this)
         apps.prefs.registerOnSharedPreferenceChangeListener(onAppsChanged)
         loadApps()
     }
@@ -84,7 +85,7 @@ class DetectorService : AccessibilityService() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("focus", "Focus Spike", NotificationManager.IMPORTANCE_MIN))
         val n = Notification.Builder(this, "focus")
-            .setSmallIcon(android.R.drawable.ic_menu_recent_history)
+            .setSmallIcon(R.drawable.ic_mark)
             .setContentTitle("Focus Spike ishlayapti")
             .build()
         try {

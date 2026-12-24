@@ -1,3 +1,4 @@
 <resources>
-    <string name="a11y_desc">Instagram Reels va YouTube Shorts ekranini aniqlaydi. Ma\'lumot qurilmadan chiqmaydi.</string>
+    <string name="a11y_desc">Siz tanlagan ilovalarda o\'tgan vaqtni sanaydi, limit tugaganda ularni yopadi, Reels va Shorts ekranini to\'sadi. Ma\'lumot qurilmadan chiqmaydi.</string>
+    <string name="a11y_disclosure">Focus Spike Accessibility xizmatidan foydalanadi:\n\n• qaysi ilova ochiqligini bilish va vaqtini sanash;\n• Reels yoki Shorts ekranini tanish;\n• limit tugaganda ilovani yoki kichik oynani yopish.\n\nXabarlar va matnlar saqlanmaydi. Faqat vaqt va tanlovlaringiz telefonning o\'zida saqlanadi, internetga hech narsa yuborilmaydi.\n\nKeyingi sahifada Focus Spike\'ni yoqing. Yoqilgan ko\'rinsa, o\'chirib qayta yoqing.</string>
 </resources>

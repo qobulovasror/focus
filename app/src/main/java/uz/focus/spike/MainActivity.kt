@@ -1,17 +1,17 @@
 package uz.focus.spike
 
-import android.accessibilityservice.AccessibilityServiceInfo
+import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
-import android.os.PowerManager
 import android.provider.Settings
 import android.telecom.TelecomManager
 import android.view.View
-import android.view.accessibility.AccessibilityManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -53,27 +53,35 @@ class MainActivity : Activity() {
         showApps()
     }
 
-    // Ro'yxatda faqat tizim haqiqatan ulagan servislar bo'ladi ("crashed" holati bu yerda ko'rinmaydi).
     private fun showStatus() {
-        val running = getSystemService(AccessibilityManager::class.java)
-            .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-            .any { it.resolveInfo.serviceInfo.packageName == packageName }
-        // HyperOS cheklovdagi ilovani boshqa ilova ochilganda muzlatadi: servis ulangan ko'rinadi, lekin ishlamaydi.
-        val unrestricted = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+        val running = serviceRunning()
+        val unrestricted = batteryUnrestricted()
         if (!unrestricted) {
             box.text("Batareya cheklovi yoqilgan. Telefon nazoratni muzlatib qo'yadi.", 18f, RED)
             box.button("Batareya cheklovini olib tashlash") {
                 startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
             }
         }
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            box.text("Nazorat to'xtab qolsa, xabar bera olmayman.", 16f, Color.GRAY)
+            box.button("Bildirishnomaga ruxsat berish") { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1) }
+        }
         if (running) {
             if (unrestricted) box.text("Nazorat yoqilgan", 14f, Color.GRAY)
             return
         }
         box.text("Nazorat ishlamayapti. Vaqt sanalmaydi.", 18f, RED)
-        box.button("Sozlamani ochish: Focus Spike'ni o'chirib, qayta yoqing") {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }
+        box.button("Nazoratni yoqish") { explainAccess() }
+    }
+
+    // Google Play talabi: ruxsatdan oldin nima o'qilishi va nima uchunligi aytiladi, rozilik so'raladi.
+    private fun explainAccess() {
+        AlertDialog.Builder(this)
+            .setTitle("Accessibility ruxsati nima uchun kerak")
+            .setMessage(R.string.a11y_disclosure)
+            .setPositiveButton("Roziman, sozlamani ochish") { _, _ -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            .setNegativeButton("Rozi emasman", null)
+            .show()
     }
 
     private fun showStats() {

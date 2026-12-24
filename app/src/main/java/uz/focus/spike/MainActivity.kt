@@ -110,8 +110,14 @@ class MainActivity : Activity() {
     private fun showApps() {
         box.text("Kuzatilayotgan ilovalar", 20f, Color.WHITE)
         for ((pkg, limit) in apps.limits().toList().sortedBy { appLabel(it.first).lowercase() }) {
-            box.button("${appLabel(pkg)}: ${duration(store.spentMs(today(), pkg))} / $limit daqiqa") { editApp(pkg) }
+            val next = when (val n = apps.pending(pkg)) {
+                null -> ""
+                0 -> "\nErtadan kuzatilmaydi"
+                else -> "\nErtadan $n daqiqa"
+            }
+            box.button("${appLabel(pkg)}: ${duration(store.spentMs(today(), pkg))} / $limit daqiqa$next") { editApp(pkg) }
         }
+        box.text("Kamaytirish darhol, oshirish va olib tashlash ertadan kuchga kiradi.", 14f, Color.GRAY)
         box.button("+ Ilova qo'shish") { pickApp() }
     }
 
@@ -119,7 +125,7 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("${appLabel(pkg)}: kunlik limit")
             .setItems(LIMIT_CHOICES.map { "$it daqiqa" }.toTypedArray()) { _, i -> apps.set(pkg, LIMIT_CHOICES[i]); render() }
-            .setNeutralButton("Kuzatmaslik") { _, _ -> apps.remove(pkg); render() }
+            .apply { if (pkg in apps.limits()) setNeutralButton("Kuzatmaslik") { _, _ -> apps.remove(pkg); render() } }
             .setNegativeButton("Bekor", null)
             .show()
     }
@@ -139,8 +145,6 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("Qaysi ilova vaqtingni oladi?")
             .setItems(found.map { it.second }.toTypedArray()) { _, i ->
-                apps.set(found[i].first, DEFAULT_LIMIT_MIN)
-                render()
                 editApp(found[i].first)
             }
             .setNegativeButton("Bekor", null)

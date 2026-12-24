@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import java.time.LocalDate
 
 const val INSTAGRAM = "com.instagram.android"
 const val YOUTUBE = "com.google.android.youtube"
@@ -19,13 +20,29 @@ class Apps(context: Context) {
         }
     }
 
-    fun limits(): Map<String, Int> =
-        prefs.all.mapNotNull { (pkg, v) -> (v as? Int)?.let { pkg to it } }.toMap()
+    fun limits(day: String = today()): Map<String, Int> =
+        prefs.all.mapNotNull { (pkg, v) -> (v as? Int)?.let { pkg to limitOn(day, it, prefs.getString(NEXT + pkg, null)) } }
+            .filter { it.second > 0 }.toMap()
 
-    fun set(pkg: String, limitMin: Int) = prefs.edit().putInt(pkg, limitMin).apply()
-    fun remove(pkg: String) = prefs.edit().remove(pkg).apply()
+    // Ertadan kuchga kiradigan limit, 0 = kuzatmaslik. O'zgarish kutilmayotgan bo'lsa null.
+    fun pending(pkg: String): Int? =
+        prefs.getString(NEXT + pkg, null)?.takeIf { it.substringBefore(':') > today() }?.substringAfter(':')?.toInt()
 
-    private companion object { const val SEEDED = "_seeded" }
+    // Yangi ilova va kamaytirish darhol, oshirish va olib tashlash (0) ertadan: cheklovni shu zahoti chetlab o'tib bo'lmasin.
+    fun set(pkg: String, limitMin: Int) {
+        val now = limits()[pkg]
+        val edit = prefs.edit()
+        if (now == null || limitMin in 1..now) edit.putInt(pkg, limitMin).remove(NEXT + pkg)
+        else edit.putInt(pkg, now).putString(NEXT + pkg, "${LocalDate.now().plusDays(1)}:$limitMin")
+        edit.apply()
+    }
+
+    fun remove(pkg: String) = set(pkg, 0)
+
+    private companion object {
+        const val SEEDED = "_seeded"
+        const val NEXT = "next:"
+    }
 }
 
 class Store private constructor(context: Context) : SQLiteOpenHelper(context, "focus.db", null, 1) {

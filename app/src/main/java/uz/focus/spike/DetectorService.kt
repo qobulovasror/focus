@@ -43,6 +43,7 @@ class DetectorService : AccessibilityService() {
     private val gate by lazy { Gate(this, store) }
     private val apps by lazy { Apps(this) }
     private var limits = emptyMap<String, Int>()
+    private var limitsDay = ""
     private val power by lazy { getSystemService(PowerManager::class.java) }
     private var pill: TextView? = null
     private var pillFailed = false
@@ -68,7 +69,8 @@ class DetectorService : AccessibilityService() {
 
     // Tizim faqat ro'yxatdagi ilovalar event'ini yuboradi, boshqalarini servis ko'rmaydi.
     private fun loadApps() {
-        limits = apps.limits()
+        limitsDay = today()
+        limits = apps.limits(limitsDay)
         if (current != null && current !in limits) stopTimer()
         // Ro'yxat bo'sh bo'lsa tizim hamma ilovani yuboradi, shuning uchun o'zimizning paket ham qo'shiladi.
         serviceInfo = serviceInfo?.apply { packageNames = (limits.keys + packageName).toTypedArray() }
@@ -92,6 +94,7 @@ class DetectorService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (gate.isOpen) return
+        if (today() != limitsDay) loadApps()
         val root = rootInActiveWindow ?: return
         val pkg = root.packageName?.toString() ?: return
         if (pkg !in limits) return
@@ -138,7 +141,12 @@ class DetectorService : AccessibilityService() {
                 Log.i(HIT, "timer stop: pkg=$active interactive=${power.isInteractive}")
                 return stopTimer()
             }
-            if (today() != day) { flush(); loadDay(pkg) }
+            if (today() != day) {
+                flush()
+                loadApps()
+                if (current == null) return // bugundan kuzatilmaydi
+                loadDay(pkg)
+            }
             if (!paused) {
                 val delta = minOf(now - lastTick, 2000)
                 spentMs += delta

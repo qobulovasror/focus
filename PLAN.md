@@ -46,20 +46,31 @@ Har bosqich: kod → build va test → review → commit.
 3. [x] Ilova qo'shish va limitni o'zgartirish (F11).
 4. [x] Statistika (F12).
 5. [ ] Telefonda sinash: Instagram Reels'dan tashqari tayyor.
-6. [x] Research: takliflar pastda, tanlash kerak.
+6. [x] Research va 0.2 funksiyalari (pastda).
 
 Redmi Note 14'da sinalgan (2026-12-23): taymer, Shorts to'silishi, maqsad oynasi, qo'shimcha 5 daqiqa (ikkinchi marta berilmaydi), ilova qo'shish, limitni o'zgartirish, olib tashlash.
 Sinalmagan: Instagram Reels (App Lock bilan qulflangan), kun almashishi, uzoq muddat fonda ishlash.
 
-## Research: keyingi versiya uchun takliflar (tasdiqlanmagan)
+## 0.2: research asosida qo'shilgan (2026-12-24)
 
-| # | Taklif | Asos |
-|---|---|---|
-| T1 | Limitni oshirish yoki ilovani olib tashlash ertadan kuchga kirsin, kamaytirish darhol | Hozir cheklovni 2 bosishda chetlab o'tish mumkin. AppBlock'da shu maqsadda kutish vaqti bor |
-| T2 | PiP oynasini ham sanash va limitda to'xtatish | YouTube bosh ekranda davom etadi. Aniqlash API'si bor (`isInPictureInPictureMode`), yopish usuli sinab ko'rilishi kerak |
-| T3 | Limitgacha ham har kirishda 5–10 soniya pauza va "chiqish" tugmasi | one sec tadqiqoti (280 kishi, 6 hafta): urinishlarning 36% ida ilova qayta yopilgan |
-| T4 | Servis ishlamay qolsa bildirishnoma | Servis muzlagan yoki "crashed" bo'lsa, hozir faqat ilova ochilganda bilinadi |
-| T5 | Ommaviy versiya: ilova ichida ruxsat izohi va Play Console deklaratsiyasi | Google Play Accessibility API uchun talab qiladi, rad etish xavfi bor |
+Build va unit test o'tgan, **telefonda hali sinalmagan**.
+
+| # | Funksiya | Qoida | Asos |
+|---|---|---|---|
+| T1 | Limitni oshirish ertadan | Kamaytirish va yangi ilova darhol, oshirish va olib tashlash ertadan | AppBlock'da shu maqsadda kutish vaqti bor |
+| T2 | PiP | Kichik oyna ham sanaladi, limitda `ACTION_DISMISS` bilan yopiladi | AOSP PiP oynasi shu amalni qo'llaydi, HyperOS'da tekshirish kerak |
+| T3 | Kirishdagi pauza | 5 soniya, "chiqaman" darhol ishlaydi. 60 soniya ichida qaytilsa takrorlanmaydi | one sec tadqiqoti (280 kishi, 6 hafta): urinishlarning 36% ida ilova qayta yopilgan |
+| T4 | To'xtash haqida xabar | Har 15 daqiqada tekshiriladi. "Majburiy to'xtatish"dan keyin ishlamaydi | Eski versiya sezdirmay to'xtab qolgan edi |
+| T5 | Ruxsat izohi | Accessibility sozlamasidan oldin rozilik so'raladi | Google Play talabi. Play Console deklaratsiyasi ommaviy chiqarishda to'ldiriladi |
+
+Telefonda tekshirish ro'yxati:
+
+- [ ] Instagram Reels to'silishi
+- [ ] Pauza: chiqish, kirish, 60 soniya ichida qaytish
+- [ ] YouTube PiP: sanalishi va limitda yopilishi
+- [ ] Limitni oshirish: bugun eskisi, ertaga yangisi
+- [ ] Servis o'chirilganda 15 daqiqa ichida bildirishnoma
+- [ ] Kun almashishi va uzoq muddat fonda ishlash
 
 Manbalar: [one sec, PNAS](https://pmc.ncbi.nlm.nih.gov/articles/PMC9974409), [Google Play](https://support.google.com/googleplay/android-developer/answer/10964491), [AppBlock](https://appblock.app/android/), [AccessibilityWindowInfo](https://developer.android.com/reference/android/view/accessibility/AccessibilityWindowInfo)
 

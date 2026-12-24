@@ -35,14 +35,16 @@ private const val AMBER = 0xFFFFB020.toInt()
 const val RED = 0xFFFF4D4D.toInt()
 private const val SYSTEM_UI = "com.android.systemui"
 private const val FLUSH_MS = 10_000L
+private const val SAME_VISIT_MS = 60_000L // shu vaqt ichida qaytilsa pauza takrorlanmaydi
 
 class DetectorService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private val wm by lazy { getSystemService(WINDOW_SERVICE) as WindowManager }
     private val store by lazy { Store.get(this) }
-    private val gate by lazy { Gate(this, store) }
+    private val gate by lazy { Gate(this, store, ::enter) }
     private val apps by lazy { Apps(this) }
     private var limits = emptyMap<String, Int>()
+    private var limitsDay = ""
     private val power by lazy { getSystemService(PowerManager::class.java) }
     private var pill: TextView? = null
     private var pillFailed = false
@@ -54,12 +56,15 @@ class DetectorService : AccessibilityService() {
     private var lastTick = 0L
     private var lastBack = 0L
     private var lastDump = 0L
+    private val lastSeen = mutableMapOf<String, Long>()
+    private var closing = false // yopish tugaguncha event'lar e'tiborsiz
 
     // Diagnostika: servis ishga tushganini telefonda ko'rsatadi.
     override fun onServiceConnected() {
         Log.i(HIT, "servis ulandi")
         Toast.makeText(this, "Focus Spike ulandi", Toast.LENGTH_SHORT).show()
         keepAlive()
+        Watchdog.schedule(this)
         apps.prefs.registerOnSharedPreferenceChangeListener(onAppsChanged)
         loadApps()
     }
@@ -68,7 +73,8 @@ class DetectorService : AccessibilityService() {
 
     // Tizim faqat ro'yxatdagi ilovalar event'ini yuboradi, boshqalarini servis ko'rmaydi.
     private fun loadApps() {
-        limits = apps.limits()
+        limitsDay = today()
+        limits = apps.limits(limitsDay)
         if (current != null && current !in limits) stopTimer()
         // Ro'yxat bo'sh bo'lsa tizim hamma ilovani yuboradi, shuning uchun o'zimizning paket ham qo'shiladi.
         serviceInfo = serviceInfo?.apply { packageNames = (limits.keys + packageName).toTypedArray() }
@@ -79,7 +85,7 @@ class DetectorService : AccessibilityService() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("focus", "Focus Spike", NotificationManager.IMPORTANCE_MIN))
         val n = Notification.Builder(this, "focus")
-            .setSmallIcon(android.R.drawable.ic_menu_recent_history)
+            .setSmallIcon(R.drawable.ic_mark)
             .setContentTitle("Focus Spike ishlayapti")
             .build()
         try {
@@ -91,12 +97,14 @@ class DetectorService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        if (gate.isOpen) return
+        if (gate.isOpen || closing) return
+        if (today() != limitsDay) loadApps()
         val root = rootInActiveWindow ?: return
-        val pkg = root.packageName?.toString() ?: return
-        if (pkg !in limits) return
-        startTimer(pkg)
-        if (gate.isOpen) return
+        val active = root.packageName?.toString() ?: return
+        if (active == SYSTEM_UI) return
+        val pkg = watched(active) ?: return
+        startTimer(pkg, pip = pkg != active)
+        if (pkg != active || current == null) return
         val now = SystemClock.elapsedRealtime()
 
         // Yoqish: adb shell setprop log.tag.FocusDump DEBUG
@@ -134,11 +142,19 @@ class DetectorService : AccessibilityService() {
             val now = SystemClock.elapsedRealtime()
             // Bildirishnoma pardasi yoki oyna almashishi: sanamay kutamiz, aks holda passiv video sanalmay qoladi.
             val paused = active == null || active == SYSTEM_UI
-            if (!power.isInteractive || (active != pkg && !paused)) {
+            val next = if (paused) pkg else watched(active)
+            if (!power.isInteractive || next != pkg) {
                 Log.i(HIT, "timer stop: pkg=$active interactive=${power.isInteractive}")
-                return stopTimer()
+                stopTimer()
+                if (power.isInteractive && next != null) startTimer(next, pip = next != active)
+                return
             }
-            if (today() != day) { flush(); loadDay(pkg) }
+            if (today() != day) {
+                flush()
+                loadApps()
+                if (current == null) return // bugundan kuzatilmaydi
+                loadDay(pkg)
+            }
             if (!paused) {
                 val delta = minOf(now - lastTick, 2000)
                 spentMs += delta
@@ -146,34 +162,66 @@ class DetectorService : AccessibilityService() {
                 if (unsavedMs >= FLUSH_MS) flush()
             }
             lastTick = now
-            if (left(pkg) <= 0) return closeApp(pkg)
+            if (left(pkg) <= 0) return closeApp(pkg, pip = !paused && active != pkg)
             render(pkg)
             if (root != null && active == pkg) blockShorts(root, pkg)
             handler.postDelayed(this, 1000)
         }
     }
 
-    private fun startTimer(pkg: String) {
+    // Sanaladigan ilova: ochiq turgani, bo'lmasa kichik oynada (PiP) ishlayotgani.
+    private fun watched(active: String?): String? =
+        if (active in limits) active else pipRoots().map { it.packageName?.toString() }.firstOrNull { it in limits }
+
+    private fun pipRoots() = windows.filter { it.isInPictureInPictureMode }.mapNotNull { it.root }
+
+    private fun startTimer(pkg: String, pip: Boolean) {
         if (current == pkg) return
         stopTimer()
+        loadDay(pkg)
+        if (left(pkg) <= 0) return closeApp(pkg, pip)
+        val seen = lastSeen[pkg]
+        if (!pip && (seen == null || SystemClock.elapsedRealtime() - seen > SAME_VISIT_MS)) return gate.pause(pkg, spentMs)
         Log.i(HIT, "timer start: $pkg")
         current = pkg
-        loadDay(pkg)
-        if (left(pkg) <= 0) return closeApp(pkg)
         showPill()
         lastTick = SystemClock.elapsedRealtime()
         handler.post(tick)
     }
 
-    // Avval bosh ekran (video va ovoz to'xtaydi), keyin uning ustida maqsad oynasi.
-    private fun closeApp(pkg: String) {
-        Log.i(HIT, "limit tugadi: $pkg")
+    // Avval bosh ekran, keyin PiP yopiladi, oxirida maqsad oynasi: oyna PiP'ni tizim ro'yxatidan to'sib qo'yadi.
+    private fun closeApp(pkg: String, pip: Boolean) {
+        Log.i(HIT, "limit tugadi: $pkg pip=$pip")
         stopTimer()
-        performGlobalAction(GLOBAL_ACTION_HOME)
-        gate.open(pkg, spentMs)
+        closing = true
+        if (!pip) performGlobalAction(GLOBAL_ACTION_HOME)
+        dismissPip(pkg, tries = 5) {
+            closing = false
+            // PiP'da odam boshqa ilovada ishlayapti, uni oyna bilan to'smaymiz.
+            if (pip) Toast.makeText(this, "${appLabel(pkg)}: bugungi vaqt tugadi", Toast.LENGTH_SHORT).show()
+            else gate.open(pkg, spentMs)
+        }
+    }
+
+    // PiP HOME'dan keyin kechikib chiqadi, shuning uchun 1,5 soniya kutib tekshiriladi.
+    private fun dismissPip(pkg: String, tries: Int, done: () -> Unit) {
+        val root = pipRoots().firstOrNull { it.packageName?.toString() == pkg }
+        val dismissed = root?.performAction(AccessibilityNodeInfo.ACTION_DISMISS) == true
+        if (root != null) Log.i(HIT, "PiP yopish: $pkg $dismissed")
+        if (dismissed || tries == 0) done()
+        else handler.postDelayed({ dismissPip(pkg, tries - 1, done) }, 300)
+    }
+
+    // Oynada "kirish" tanlandi. Passiv videoda event kelmasligi mumkin, shuning uchun taymer shu yerdan boshlanadi.
+    private fun enter(pkg: String) {
+        lastSeen[pkg] = SystemClock.elapsedRealtime()
+        handler.postDelayed({
+            if (!gate.isOpen && !closing && rootInActiveWindow?.packageName?.toString() == pkg) startTimer(pkg, pip = false)
+        }, 500)
     }
 
     private fun stopTimer() {
+        current?.let { lastSeen[it] = SystemClock.elapsedRealtime() }
         handler.removeCallbacks(tick)
         flush()
         current = null
@@ -261,6 +309,7 @@ class DetectorService : AccessibilityService() {
     override fun onDestroy() {
         apps.prefs.unregisterOnSharedPreferenceChangeListener(onAppsChanged)
         stopTimer()
+        handler.removeCallbacksAndMessages(null)
         gate.close()
         super.onDestroy()
     }

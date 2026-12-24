@@ -33,4 +33,12 @@ class RulesTest {
         assertEquals(4.0, cost.yearsOfLife, 0.01)
         assertEquals(0L, LifeCost(0, 0).perDayMs)
     }
+
+    @Test
+    fun pendingLimitWaitsForItsDay() {
+        assertEquals(30, limitOn("2026-12-24", 30, null))
+        assertEquals(30, limitOn("2026-12-24", 30, "2026-12-25:45"))
+        assertEquals(45, limitOn("2026-12-25", 30, "2026-12-25:45"))
+        assertEquals(0, limitOn("2027-01-01", 30, "2026-12-25:0"))
+    }
 }

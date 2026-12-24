@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="1200" height="400" role="img" aria-label="Focus Spike: vaqtingni ilovalardan qaytarib ol" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+<rect x="0" y="0" width="1200" height="400" rx="24" fill="#0B0B0D"/>
+<g transform="translate(930,200)" fill="none" stroke-linecap="round" stroke-width="22"><circle r="120" stroke="#2A2A30"/><path d="M0,-120a120,120 0 1 1 -120,120" stroke="#FF4D4D"/><path d="M-32,-46V46M32,-46V46" stroke="#FFFFFF"/></g>
+<text x="80" y="160" font-size="76" fill="#FFFFFF" font-weight="800" text-anchor="start">Focus Spike</text>
+<text x="82" y="216" font-size="30" fill="#FF4D4D" font-weight="600" text-anchor="start">Vaqtingni ilovalardan qaytarib ol.</text>
+<text x="82" y="268" font-size="22" fill="#9A9AA3" font-weight="400" text-anchor="start">Reels va Shorts to'siladi. Har ilovaga kunlik limit.</text>
+<text x="82" y="300" font-size="22" fill="#9A9AA3" font-weight="400" text-anchor="start">Tugasa, ilova yopiladi.</text>
+</svg>

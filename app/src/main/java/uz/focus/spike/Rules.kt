@@ -4,6 +4,7 @@ import java.util.Locale
 
 const val DEFAULT_LIMIT_MIN = 30
 const val EXTRA_MIN = 5
+const val PAUSE_SEC = 5
 
 fun clock(sec: Long): String {
     val s = maxOf(sec, 0)
@@ -14,6 +15,10 @@ fun clock(sec: Long): String {
 // Qo'shimcha vaqt kuniga bir marta, faqat uni olgan ilovaga qo'shiladi.
 fun leftSec(spentMs: Long, limitMin: Int, hasExtra: Boolean): Long =
     (limitMin + if (hasExtra) EXTRA_MIN else 0) * 60L - spentMs / 1000
+
+// Kutilayotgan limit "2026-12-25:45" ko'rinishida saqlanadi, 0 = kuzatmaslik. Kuni kelmaguncha eskisi amal qiladi.
+fun limitOn(day: String, limitMin: Int, pending: String?): Int =
+    if (pending != null && day >= pending.substringBefore(':')) pending.substringAfter(':').toInt() else limitMin
 
 fun duration(ms: Long): String {
     val min = ms / 60_000
